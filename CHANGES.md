@@ -1,27 +1,37 @@
-# Refactoring Changes & Decision Log
+# Refactoring Decision Log
 
-This document records all variable renames, function splits, and architectural decisions made during the refactoring of the Dev Confessions application.
+## Variable Renames
 
-## Section 1 - Variable Renames
-
-| Old Name | New Name | Why |
+| Old name | New name | Why |
 |---|---|---|
-| `d` | `confessionData` | 'd' gave no information about what the variable held (confession text/payload) |
-| `x` | `authorName` | Replaced vague single-letter variable with descriptive name representing the post author |
-| `arr` | `filteredConfessions` | Describes both the type (array) and its specific contents after filtering operations |
-| `res2` | `apiResponse` | Clarifies that the variable holds the response payload from an external API call |
-| `tempX` | `endpointUrl` | Replaces ambiguous temporary variable with explicit descriptor for URL strings |
+| `d` | `confessionText` | Describes the text submitted by the developer. |
+| `x` | `authorName` | Makes the optional author field explicit. |
+| `arr` | `sortedRecords` | Explains that the value is a sorted collection of stored records. |
+| `res2` | `formattedResponse` | Identifies the public response representation. |
+| `tempX` | `endpointUrl` | Communicates that the value is an environment-derived endpoint. |
+| `confessionsDB` | `confessionRecords` | Clarifies that the current adapter is process memory rather than a database client. |
 
-## Section 2 - Function Splits
+## Function Splits
 
 ### `handleAll()` split into:
-- `validateConfessionInput(confessionData, authorName)` - validates required fields and types before any database or processing operation.
-- `saveConfession(confessionData, authorName)` - handles single database write operation cleanly and isolates persistence logic.
-- `formatConfessionResponse(confessionRecord)` - shapes and standardizes the response object consistently for API clients.
 
-**Why**: The original `handleAll()` function mixed three distinct responsibilities (validation, persistence, formatting). Splitting them ensures each function has a single responsibility and is independently testable.
+| Function | Responsibility |
+|---|---|
+| `validateConfessionInput()` | Validates required fields and length before persistence. |
+| `saveConfession()` | Constructs and stores one record. |
+| `formatConfessionResponse()` | Maps internal fields to the stable API response contract. |
+| `getAllConfessions()` | Creates a sorted snapshot for retrieval without exposing mutable state. |
 
-## Section 3 - Architectural Improvements
-- **MVC Structure**: Reorganized code into `routes/`, `controllers/`, and `services/` layers.
-- **Environment Variables**: Centralized configuration into `.env` using `dotenv`, removing all 11 hardcoded URLs and connection strings.
-- **Inline Comments**: Added purposeful 'why' comments to non-obvious blocks of logic.
+The original handler mixed validation, persistence, response formatting, and retrieval concerns. Separating these responsibilities makes each rule independently testable and gives controllers a single delegation path.
+
+## Architectural Changes
+
+The entrypoint now owns middleware, the health check, and route mounting only. `routes/` maps HTTP verbs and paths to controller functions. `controllers/` extracts request data and translates service outcomes into HTTP responses. `services/` owns validation, storage, sorting, and response shaping.
+
+The application reads `PORT`, `API_BASE_URL`, `DELETE_TOKEN`, and `MONGODB_URI` from the environment template. The runtime configuration module provides safe defaults for local execution, while `.env` remains ignored from version control.
+
+## Verification Notes
+
+The refactor adds a built-in Node test suite covering the health endpoint, successful creation and retrieval, and rejection of invalid input. The application entrypoint exports the Express app and only starts listening when run directly, which keeps tests and future integrations from opening an unexpected port.
+
+

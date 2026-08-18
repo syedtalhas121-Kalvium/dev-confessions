@@ -40,7 +40,7 @@ A clean, modular Node.js Express API that allows developers to anonymously post 
 
 ## 🌐 Live Deployment
 
-- **Live Service URL**: [https://dev-confessions-api.onrender.com](https://dev-confessions-api.onrender.com) *(or deployed endpoint)*
+- **Live Service URL**: [https://3000-iyjpqnmhcc7erpjuuunwh-0a042955.sg1.manus.computer](https://3000-iyjpqnmhcc7erpjuuunwh-0a042955.sg1.manus.computer)
 - **API Endpoints**:
   - `GET /` - Health check & service info
   - `POST /api/confessions` - Submit a confession (`{ "text": "...", "author": "..." }`)

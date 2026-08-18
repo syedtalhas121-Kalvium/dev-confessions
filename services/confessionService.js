@@ -1,67 +1,74 @@
-// services/confessionService.js
-// Encapsulates business logic, database operations, and external API integrations.
+const config = require('../config')
 
-const confessionsDB = [] // In-memory store representing database persistence layer
+// The starter stores data in process memory; keeping the adapter isolated preserves behavior while making a future DB swap local.
+const confessionRecords = []
+let nextConfessionId = 1
+
+const MAX_TEXT_LENGTH = 500
 
 /**
- * Validates required confession fields before database insertion.
- * Why: Ensuring data integrity prior to persistence prevents corrupted records.
+ * Validates required input before any persistence work happens.
+ * Why: rejecting invalid data at the service boundary keeps controllers thin and protects storage invariants.
  */
-function validateConfessionInput(confessionData, authorName) {
-  if (!confessionData || typeof confessionData !== 'string' || confessionData.trim() === '') {
+function validateConfessionInput(confessionText, authorName) {
+  if (typeof confessionText !== 'string' || confessionText.trim() === '') {
     return { valid: false, message: 'Confession text is required and must be a non-empty string.' }
   }
+
+  if (confessionText.trim().length > MAX_TEXT_LENGTH) {
+    return { valid: false, message: `Confession text must be ${MAX_TEXT_LENGTH} characters or fewer.` }
+  }
+
+  if (authorName !== undefined && authorName !== null && typeof authorName !== 'string') {
+    return { valid: false, message: 'Author must be a string when provided.' }
+  }
+
   return { valid: true }
 }
 
 /**
- * Handles database write operation for a new confession.
- * Why: Isolating persistence logic allows swapping storage adapters (e.g. MongoDB, PostgreSQL) without touching controllers.
+ * Persists a valid confession record.
+ * Why: one function owns record construction and storage, making the persistence seam easy to replace or test.
  */
-async function saveConfession(confessionData, authorName) {
-  const sanitizedAuthor = authorName && authorName.trim() !== '' ? authorName.trim() : 'Anonymous'
-  
-  // Construct confession record object
+function saveConfession(confessionText, authorName) {
   const confessionRecord = {
-    id: Date.now().toString(),
-    text: confessionData.trim(),
-    author: sanitizedAuthor,
+    id: String(nextConfessionId++),
+    text: confessionText.trim(),
+    author: typeof authorName === 'string' && authorName.trim() ? authorName.trim() : 'Anonymous',
     createdAt: new Date()
   }
 
-  // Persist record to storage
-  confessionsDB.push(confessionRecord)
+  confessionRecords.push(confessionRecord)
   return confessionRecord
 }
 
 /**
- * Shapes and standardizes the API response object.
- * Why: Consistent formatting ensures predictable client consumption.
+ * Converts an internal record into the public response contract.
+ * Why: clients should not depend on storage field names, so representation changes stay inside this boundary.
  */
 function formatConfessionResponse(confessionRecord) {
   return {
-    success: true,
-    data: {
-      confessionId: confessionRecord.id,
-      confessionText: confessionRecord.text,
-      submittedBy: confessionRecord.author,
-      timestamp: confessionRecord.createdAt
-    }
+    confessionId: confessionRecord.id,
+    confessionText: confessionRecord.text,
+    submittedBy: confessionRecord.author,
+    timestamp: confessionRecord.createdAt
   }
 }
 
 /**
- * Retrieves all stored confessions.
+ * Returns a stable snapshot of all records.
+ * Why: copying and sorting the array prevents callers from mutating service state accidentally.
  */
-async function getAllConfessions() {
-  // Use environment variable for external API integration reference if needed
-  const endpointUrl = `${process.env.API_BASE_URL}/confessions`
-  
+function getAllConfessions() {
+  const sortedRecords = [...confessionRecords].sort(
+    (firstRecord, secondRecord) => secondRecord.createdAt - firstRecord.createdAt
+  )
+
   return {
     success: true,
-    count: confessionsDB.length,
-    externalApiSource: endpointUrl,
-    data: confessionsDB
+    count: sortedRecords.length,
+    data: sortedRecords.map(formatConfessionResponse),
+    ...(config.apiBaseUrl ? { externalApiSource: `${config.apiBaseUrl}/confessions` } : {})
   }
 }
 
@@ -71,3 +78,4 @@ module.exports = {
   formatConfessionResponse,
   getAllConfessions
 }
+

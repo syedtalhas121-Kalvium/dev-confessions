@@ -10,3 +10,10 @@ This audit details all structural, architectural, and code quality issues identi
 4. **Hardcoded Configuration and Environment Constants**: Database connection strings (`mongodb://localhost:27017/confessions`) and external API endpoints (`https://api.example.com/v1`) are hardcoded across 11 different places in the codebase instead of being centralized via environment variables.
 5. **Absence of Inline Documentation**: Zero comments exist to explain the *why* behind design decisions, error handling, or operational flow.
 6. **Lack of Modular Error Handling & Testing**: Because logic is entangled in a single script, individual business rules cannot be unit-tested independently without booting the full Express server and hitting live endpoints.
+
+## Refactor Completion Criteria
+
+The refactor addresses each finding by moving URL mapping into `routes/confessionRoutes.js`, request and response translation into `controllers/confessionController.js`, and validation, persistence, sorting, and response shaping into `services/confessionService.js`. Runtime configuration is loaded once through `config.js`, and the entrypoint can be imported by tests without opening a listener.
+
+The original application’s observable API contract is preserved at `GET /`, `POST /api/confessions`, and `GET /api/confessions`. The test suite verifies the health check, a successful create-and-list flow, and rejection of blank confession text.
+
