@@ -1,35 +1,31 @@
-// app.js — Refactored entry point initializing middleware, environment variables, and routes.
-require('dotenv').config()
 const express = require('express')
 const cors = require('cors')
+const config = require('./config')
 const confessionRoutes = require('./routes/confessionRoutes')
 
 const app = express()
 
-// Middleware setup
+// JSON parsing is registered once at the boundary so controllers receive structured request data.
 app.use(express.json())
 app.use(cors())
 
-// Mount API routes under central prefix
+// Routes own URL mapping; controllers and services own the work behind each endpoint.
 app.use('/api', confessionRoutes)
 
-// Root health check endpoint
+// A lightweight health check gives deployments and operators a safe endpoint to verify availability.
 app.get('/', (req, res) => {
   res.json({
     status: 'online',
     service: 'Dev Confessions API',
-    version: '2.0.0-refactored',
-    documentation: 'See CHANGES.md and AUDIT.md for refactoring details.'
+    version: '2.0.0-refactored'
   })
 })
 
-const PORT = process.env.PORT || 3000
-
-// Start server listening on configured port
-app.listen(PORT, () => {
-  console.log(`Dev Confessions server successfully running on port ${PORT}`)
-  console.log(`Database URI loaded from environment: ${process.env.MONGODB_URI ? 'Configured' : 'Missing'}`)
-  console.log(`External API base URL loaded: ${process.env.API_BASE_URL}`)
-})
+if (require.main === module) {
+  app.listen(config.port, () => {
+    console.log(`Dev Confessions server running on port ${config.port}`)
+  })
+}
 
 module.exports = app
+
